@@ -102,6 +102,9 @@ class TownBot:
     def me(self) -> dict[str, Any]:
         return {"x": self.me_at[0], "y": self.me_at[1]}
 
+    def find_npc(self, name: str, near: tuple[float, float], within: float) -> dict[str, Any] | None:
+        return None
+
     def travel(self, mid: int, cell: tuple[float, float] | None=None) -> None:
         self.travels.append((mid, cell))
         self.map = mid
@@ -510,26 +513,34 @@ def test_visit_goes_to_the_nearest_and_talks(monkeypatch: pytest.MonkeyPatch) ->
     assert any("going to Storehouse" in line for line in b.lines)
 
 
-@pytest.mark.parametrize(("mid", "position", "logged"), [
-    (1041, (10.0, 21.0), False),
-    (1041, (10.0, 26.0), True),
-    (1042, (10.0, 21.0), True),
+@pytest.mark.parametrize(("role", "npc"), [
+    ("forger", "Forger Ganjiang"),
+    ("gem_craftsman", "Gem Craftsman Sarah"),
+    ("apothecary", "Apothecary Phillips"),
+    ("storehouse", "Storehouse Manager"),
 ])
-def test_visit_forger_only_announces_travel_when_out_of_range(
-    monkeypatch: pytest.MonkeyPatch, mid: int, position: tuple[float, float], logged: bool,
+@pytest.mark.parametrize(("mid", "position", "blocked", "logged"), [
+    (1041, (10.0, 22.0), False, False),
+    (1041, (10.0, 22.0), True, True),
+    (1041, (10.0, 26.0), False, True),
+    (1042, (10.0, 22.0), False, True),
+])
+def test_visit_only_announces_travel_when_npc_is_out_of_range(
+    monkeypatch: pytest.MonkeyPatch, role: str, npc: str, mid: int,
+    position: tuple[float, float], blocked: bool, logged: bool,
 ) -> None:
     b = TownBot()
     b.map, b.me_at = mid, position
-    npc = "Forger Ganjiang"
     monkeypatch.setattr(town, "nearest", stand_in(town.nearest, returning((1041, npc, 10, 20))))
+    model = town.atlas.model(1041)
+    monkeypatch.setattr(model, "ok", stand_in(model.ok, lambda x, y: not (blocked and (x, y) == (10, 21))))
 
     def find_npc(name: str, near: tuple[float, float], within: float) -> dict[str, float]:
         assert name == npc and near == (10, 20) and within == 10
         return {"x": 10, "y": 20}
 
-    monkeypatch.setattr(b, "find_npc", find_npc, raising=False)
-    monkeypatch.setattr(b, "NPC_SPOT", 10, raising=False)
-    assert town.visit(as_bot(b), "forger") == npc
+    monkeypatch.setattr(b, "find_npc", find_npc)
+    assert town.visit(as_bot(b), role) == npc
     assert b.talks == [(npc, (10, 20))]
     assert any("going to " + npc in line for line in b.lines) == logged
 

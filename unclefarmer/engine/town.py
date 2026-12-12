@@ -13,6 +13,7 @@ Every menu met is written to logs/dialogs.log so the unknown ones can be learned
 
 from __future__ import annotations
 
+import math
 import os
 import re
 import threading
@@ -251,7 +252,11 @@ def visit(b: Bot, role: str | None, name: str | None = None, candidates: Sequenc
         raise Stopped(_("I don't know where to find a {role} - visit one with the agent running first",
                         role=(role or name or "").replace("_", " ")))     # a named NPC has no role
     mid, npc, x, y = target
-    b.log(_("going to {npc} on {map}", npc=npc, map=atlas.label(mid)))
+    # The Enhancer opens the Forger again to verify each result and to start the next attempt.
+    nearby = b.find_npc(npc, (x, y), b.NPC_SPOT) if role == "forger" and b.map_id() == mid else None
+    me = b.me() if nearby else None
+    if nearby is None or me is None or math.hypot(me["x"] - nearby["x"], me["y"] - nearby["y"]) > 3.5:
+        b.log(_("going to {npc} on {map}", npc=npc, map=atlas.label(mid)))
     stats.reading(b)            # the results: loot before the trip, fares on it, the trade after it
     # The walk up to the NPC is travelling too: most visits stay on one map (the next buyer in the
     # same town), where travel() has nothing to plan, so this keeps the Swift fusion beast on for it.

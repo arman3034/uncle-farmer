@@ -510,6 +510,30 @@ def test_visit_goes_to_the_nearest_and_talks(monkeypatch: pytest.MonkeyPatch) ->
     assert any("going to Storehouse" in line for line in b.lines)
 
 
+@pytest.mark.parametrize(("mid", "position", "logged"), [
+    (1041, (10.0, 21.0), False),
+    (1041, (10.0, 26.0), True),
+    (1042, (10.0, 21.0), True),
+])
+def test_visit_forger_only_announces_travel_when_out_of_range(
+    monkeypatch: pytest.MonkeyPatch, mid: int, position: tuple[float, float], logged: bool,
+) -> None:
+    b = TownBot()
+    b.map, b.me_at = mid, position
+    npc = "Forger Ganjiang"
+    monkeypatch.setattr(town, "nearest", stand_in(town.nearest, returning((1041, npc, 10, 20))))
+
+    def find_npc(name: str, near: tuple[float, float], within: float) -> dict[str, float]:
+        assert name == npc and near == (10, 20) and within == 10
+        return {"x": 10, "y": 20}
+
+    monkeypatch.setattr(b, "find_npc", find_npc, raising=False)
+    monkeypatch.setattr(b, "NPC_SPOT", 10, raising=False)
+    assert town.visit(as_bot(b), "forger") == npc
+    assert b.talks == [(npc, (10, 20))]
+    assert any("going to " + npc in line for line in b.lines) == logged
+
+
 def test_the_walk_up_to_the_npc_rides_the_swift_beast(monkeypatch: pytest.MonkeyPatch) -> None:
     # most visits stay on one map (the next buyer in town): the walk to the NPC counts as
     # travelling, so it puts the Swift fusion beast on; afterwards it is as it was

@@ -15,7 +15,6 @@ dependencies = [
     "pydantic>=2.6",
     "numpy>=2",
     "certifi>=2026",
-    "mcp>=1.26,<2",
 ]
 
 [dependency-groups]
